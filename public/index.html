@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Parked Car Alert</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #0f172a;
+      color: #f8fafc;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .card {
+      width: 100%;
+      max-width: 420px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
+    }
+    h1 { margin: 0 0 8px; font-size: 1.4rem; }
+    p.sub { margin: 0 0 20px; color: #94a3b8; font-size: 0.95rem; line-height: 1.4; }
+    .btn-group { display: flex; flex-direction: column; gap: 12px; margin-bottom: 18px; }
+    button.alert-btn {
+      width: 100%;
+      padding: 16px 18px;
+      font-size: 1.05rem;
+      font-weight: 600;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      text-align: left;
+      transition: transform 0.08s ease, opacity 0.2s ease;
+    }
+    button.alert-btn:active { transform: scale(0.98); }
+    button.alert-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-blocking { background: #f59e0b; color: #0f172a; }
+    .btn-emergency { background: #ef4444; color: #ffffff; }
+    .btn-lights { background: #38bdf8; color: #0f172a; }
+    label { display: block; font-size: 0.9rem; color: #cbd5e1; margin-bottom: 6px; }
+    textarea {
+      width: 100%;
+      min-height: 80px;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 0.95rem;
+      resize: vertical;
+    }
+    #status {
+      margin-top: 16px;
+      font-size: 0.95rem;
+      line-height: 1.4;
+      min-height: 22px;
+    }
+    .ok { color: #4ade80; }
+    .err { color: #f87171; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>Parked Car Alert</h1>
+    <p class="sub">Tap an option below to notify the owner immediately. No phone number is shared.</p>
+
+    <div class="btn-group">
+      <button class="alert-btn btn-blocking" data-reason="🚗 Blocking Driveway">
+        🚗 Blocking Driveway
+      </button>
+      <button class="alert-btn btn-emergency" data-reason="🚨 Emergency">
+        🚨 Emergency
+      </button>
+      <button class="alert-btn btn-lights" data-reason="💡 Lights Left On">
+        💡 Lights Left On
+      </button>
+    </div>
+
+    <label for="note">Optional note or callback info</label>
+    <textarea id="note" maxlength="400" placeholder="e.g., White gate on 2nd lane, or leave your number..."></textarea>
+
+    <div id="status" role="status"></div>
+  </main>
+
+  <script>
+    const buttons = document.querySelectorAll(".alert-btn");
+    const noteInput = document.getElementById("note");
+    const statusEl = document.getElementById("status");
+
+    function setButtonsDisabled(disabled) {
+      buttons.forEach((btn) => (btn.disabled = disabled));
+    }
+
+    buttons.forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const reason = btn.dataset.reason;
+        const note = noteInput.value.trim();
+
+        setButtonsDisabled(true);
+        statusEl.className = "";
+        statusEl.textContent = "Sending alert to owner...";
+
+        try {
+          const res = await fetch("/api/alert", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ reason, note }),
+          });
+
+          const data = await res.json();
+          if (!res.ok) {
+            throw new Error(data.error || "Failed to send alert.");
+          }
+
+          statusEl.className = "ok";
+          statusEl.textContent = "Alert sent! The owner has been notified.";
+          noteInput.value = "";
+        } catch (err) {
+          statusEl.className = "err";
+          statusEl.textContent = "Could not send alert. Please try again.";
+          setButtonsDisabled(false);
+        }
+      });
+    });
+  </script>
+</body>
+</html>
