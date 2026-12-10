@@ -90,12 +90,24 @@
   </main>
 
   <script>
-    const buttons = document.querySelectorAll(".alert-btn");
-    const noteInput = document.getElementById("note");
-    const statusEl = document.getElementById("status");
+    let pollTimer = null;
 
-    function setButtonsDisabled(disabled) {
-      buttons.forEach((btn) => (btn.disabled = disabled));
+    function startPolling(alertId) {
+      if (pollTimer) clearInterval(pollTimer);
+      pollTimer = setInterval(async () => {
+        try {
+          const r = await fetch(`/api/status?id=${encodeURIComponent(alertId)}`);
+          if (!r.ok) return;
+          const info = await r.json();
+          if (info.status === "replied" && info.replyText) {
+            clearInterval(pollTimer);
+            statusEl.className = "ok";
+            statusEl.textContent = `Owner responded: ${info.replyText}`;
+          }
+        } catch {
+          // Ignore transient network hiccups while polling
+        }
+      }, 3000);
     }
 
     buttons.forEach((btn) => {
@@ -105,7 +117,7 @@
 
         setButtonsDisabled(true);
         statusEl.className = "";
-        statusEl.textContent = "Sending alert to owner...";
+        statusEl.textContent = "Alert sent! Waiting for owner's response...";
 
         try {
           const res = await fetch("/api/alert", {
@@ -119,10 +131,11 @@
             throw new Error(data.error || "Failed to send alert.");
           }
 
-          statusEl.className = "ok";
-          statusEl.textContent = "Alert sent! The owner has been notified.";
           noteInput.value = "";
-        } catch (err) {
+          if (data.alertId) {
+            startPolling(data.alertId);
+          }
+        } catch {
           statusEl.className = "err";
           statusEl.textContent = "Could not send alert. Please try again.";
           setButtonsDisabled(false);
